@@ -2,13 +2,14 @@
 //
 // Mobile port of the web dApp's "Faucet" tab (page.js) — same backend
 // (POST /api/faucet), same drip amounts and sufficiency-skip behavior, same
-// copy. The route is stateless and treasury-signed server-side, so this
-// screen only needs the connected wallet address, no on-chain signing.
+// copy. The route is treasury-signed server-side; since 8 Dec 2026 it also needs the daily wallet pass
+// (utils/walletPass.js), a plain message signature, no on-chain transaction.
 
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWallet } from '../providers/WalletProvider';
+import { getWalletPass, WALLET_PASS_HEADER } from '../utils/walletPass';
 import { colors, spacing, radius, fonts, glassCard } from '../theme';
 import { openExternalLink } from '../utils/appLockSuspend';
 
@@ -17,7 +18,7 @@ const GAS_FAUCET_URL = 'https://faucet.zalalena.com/bsc';
 
 export default function FaucetScreen() {
   const insets = useSafeAreaInsets();
-  const { address, isConnected, connecting, connect } = useWallet();
+  const { address, isConnected, connecting, connect, invokeMethod } = useWallet();
   const [isFauceting, setIsFauceting] = useState(false);
   const [faucetLog, setFaucetLog] = useState('');
 
@@ -26,9 +27,10 @@ export default function FaucetScreen() {
     setIsFauceting(true);
     setFaucetLog('📡 Requesting test tokens from the Inaya faucet...');
     try {
+      const walletPass = await getWalletPass(invokeMethod, address);
       const res = await fetch(`${API_BASE}/api/faucet`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', [WALLET_PASS_HEADER]: walletPass },
         body: JSON.stringify({ walletAddress: address }),
       });
       const data = await res.json();

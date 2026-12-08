@@ -69,10 +69,11 @@ export const MIME_EXTENSIONS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'appli
 // exactly, same as the web dApp's own call in page.js — the route destructures
 // those specific names, not shard/tag. www. avoids a redirect hop off the apex
 // domain (inayanetwork.com -> www.inayanetwork.com).
-export async function pinShardToIPFS(shardContent, filename, tag, walletAddress) {
+// walletPass: the x-inaya-wallet-auth header value from utils/walletPass.js (the website requires it since 8 Dec 2026).
+export async function pinShardToIPFS(shardContent, filename, tag, walletAddress, walletPass) {
   const res = await fetch('https://www.inayanetwork.com/api/upload', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-inaya-wallet-auth': walletPass || '' },
     body: JSON.stringify({ encryptedShard: shardContent, filename, elementTag: tag, walletAddress }),
   });
   const data = await res.json();

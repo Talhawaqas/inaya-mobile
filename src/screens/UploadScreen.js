@@ -20,6 +20,7 @@ import { buildProofOfStoragePayload } from '../utils/merkle';
 import { waitForReceipt } from '../utils/waitForReceipt';
 import { qualifyViaUpload } from '../utils/watcherApi';
 import { suspendAppLock, resumeAppLock } from '../utils/appLockSuspend';
+import { getWalletPass } from '../utils/walletPass';
 
 export default function UploadScreen() {
   const tabBarHeight = useSafeAreaInsets().bottom;
@@ -58,10 +59,12 @@ export default function UploadScreen() {
       const vaultKey = await InayaKernel.deriveVaultKey({ passkey, salt });
       const sharded = await InayaKernel.disperseAndSlice({ file: blob, encryptionKey: vaultKey });
 
+      setStatus('Confirm the daily sign-in in your wallet...');
+      const walletPass = await getWalletPass(invokeMethod, address);
       setStatus('Pinning shards to IPFS...');
       const [cidAlpha, cidBeta] = await Promise.all([
-        pinShardToIPFS(sharded.shardAlpha, sharded.filename, 'Alpha', address),
-        pinShardToIPFS(sharded.shardBeta, sharded.filename, 'Beta', address),
+        pinShardToIPFS(sharded.shardAlpha, sharded.filename, 'Alpha', address, walletPass),
+        pinShardToIPFS(sharded.shardBeta, sharded.filename, 'Beta', address, walletPass),
       ]);
 
       const assetIdText = `${sharded.filename}-${Date.now()}`;
