@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWallet } from '../providers/WalletProvider';
-import { getWalletPass, WALLET_PASS_HEADER } from '../utils/walletPass';
+import { getWalletPass, clearWalletPass, WALLET_PASS_HEADER } from '../utils/walletPass';
 import { colors, spacing, radius, fonts, glassCard } from '../theme';
 import { openExternalLink } from '../utils/appLockSuspend';
 
@@ -34,6 +34,7 @@ export default function FaucetScreen() {
         body: JSON.stringify({ walletAddress: address }),
       });
       const data = await res.json();
+      if (res.status === 401 && data.code === 'WALLET_SIGNATURE_REQUIRED') await clearWalletPass(address);
       if (!res.ok || !data.success) throw new Error(data.error || 'Faucet request failed.');
       const lines = [
         data.results.inaya.sent ? `✅ Sent ${data.results.inaya.amount} $INAYA` : `ℹ️ $INAYA: ${data.results.inaya.reason}`,

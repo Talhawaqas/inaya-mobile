@@ -5,6 +5,7 @@
 // apart for the V2 UI's dedicated action-grid routing) don't each duplicate
 // the same contract wiring.
 
+import { clearWalletPass } from './walletPass';
 import { ethers } from 'ethers';
 
 // Same Custody address/ABI fragment the SDK and the web dApp both use.
@@ -77,6 +78,8 @@ export async function pinShardToIPFS(shardContent, filename, tag, walletAddress,
     body: JSON.stringify({ encryptedShard: shardContent, filename, elementTag: tag, walletAddress }),
   });
   const data = await res.json();
+  // A refused daily pass (e.g. this phone's clock is off) is dropped so the next try signs a fresh one.
+  if (res.status === 401 && data.code === 'WALLET_SIGNATURE_REQUIRED') await clearWalletPass(walletAddress);
   if (!res.ok || data.error) throw new Error(data.error || data.pinata || `Pinning failed for shard ${tag} (HTTP ${res.status})`);
   return data.IpfsHash;
 }
