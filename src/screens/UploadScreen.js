@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import { ethers } from 'ethers';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { InayaKernel } from '@inaya-network/custody-sdk';
@@ -52,8 +53,15 @@ export default function UploadScreen() {
       const picked = result.assets[0];
 
       setStatus('Encrypting...');
-      const blob = await (await fetch(picked.uri)).blob();
-      blob.name = picked.name;
+      // React Native's Blob (from fetch().blob()) has no arrayBuffer(), which the SDK's encryption reads
+      // ("undefined is not a function"). Read the bytes with expo-file-system and hand over a Blob-like object.
+      const bytes = await new File(picked.uri).bytes();
+      const blob = {
+        name: picked.name,
+        type: picked.mimeType || 'application/octet-stream',
+        size: bytes.byteLength,
+        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      };
 
       const salt = InayaKernel.generateSecureSalt(16);
       const vaultKey = await InayaKernel.deriveVaultKey({ passkey, salt });
