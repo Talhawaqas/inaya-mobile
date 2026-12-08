@@ -1,0 +1,64 @@
+name: iPhone simulator build + test
+
+# Builds the app for iPhone on a GitHub Mac and runs it in the iPhone simulator: proves the iOS build works
+# and screenshots the first screens, ahead of the App Store release (needs an Apple Developer account for
+# real iPhones/TestFlight/App Store; not needed for the simulator).
+# The iOS app id is set only inside this build (same id as Android); app.json is not changed.
+# Private repo: Mac minutes count 10x against the GitHub allowance, so this runs only by hand or when this
+# file changes.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main-8783hm]
+    paths: [".github/workflows/ios-simulator.yml"]
+
+jobs:
+  ios:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_WALLETCONNECT_PROJECT_ID: fe5441b91ed1d12a68c3f34e18bb75c2
+      EXPO_PUBLIC_GOOGLE_CLIENT_ID: 689943698003-3eb2hmpjfflp5atmq6i5k7fo7hlmg0iv.apps.googleusercontent.com
+      BUNDLE_ID: com.inayanetworksteam.inayamobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm install --legacy-peer-deps
+      - name: Xcode and simulators available
+        run: xcodebuild -version && xcrun simctl list devices available | grep -E "iPhone" | head -5
+      - name: Set the iOS app id for this build only
+        run: node -e 'const f="app.json",j=require("./"+f);j.expo.ios={...j.expo.ios,bundleIdentifier:process.env.BUNDLE_ID};require("fs").writeFileSync(f,JSON.stringify(j,null,2))'
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install iOS native dependencies (CocoaPods)
+        run: cd ios && pod install
+      - name: Build for the iPhone simulator (Release, JS bundled in, no signing)
+        run: |
+          WS=$(ls -d ios/*.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
+          set -o pipefail
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            | tail -40
+      - name: Run it in the iPhone simulator and take screenshots
+        run: |
+          mkdir -p shots
+          APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          DEV=$(xcrun simctl list devices available | grep -m1 -oE "iPhone 1[5-7][^(]*\(([0-9A-F-]{36})\)" | grep -oE "[0-9A-F-]{36}")
+          echo "App: $APP  Device: $DEV"
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl launch "$DEV" "$BUNDLE_ID"
+          sleep 25; xcrun simctl io "$DEV" screenshot shots/1-after-launch.png
+          sleep 20; xcrun simctl io "$DEV" screenshot shots/2-after-45s.png
+          if xcrun simctl spawn "$DEV" launchctl list | grep -q "$BUNDLE_ID"; then echo "App is running in the simulator."; else
+            echo "::error::The app is not running (it may have crashed on launch)."
+            xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process CONTAINS "Inaya"' --style compact | tail -60 || true
+            exit 1; fi
+          (cd "$APP/.." && zip -qry "$GITHUB_WORKSPACE/shots/InayaNetwork-simulator.app.zip" "$(basename "$APP")")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator
+          path: shots/
