@@ -2,7 +2,7 @@
 //
 // Opens Business Workspace documents stored in the chunked large-file format ("inaya-chunked" v1, Nov 2026).
 // MIRROR of the reading half of inaya-network-dapp/src/lib/chunkedFile.js: same key derivation
-// (PBKDF2-SHA256, 100,000 rounds), same AES-256-GCM per piece with the same additional data
+// (PBKDF2-SHA256; 100,000 rounds, or the manifest's kdfIter: 600,000 since 8 Dec 2026), same AES-256-GCM per piece with the same additional data
 // ("inaya-chunked/1|<uploadId>|<index>|<count>"), same alpha/beta half split. React Native has no
 // Web Crypto, so this uses the noble libraries the custody SDK already ships with.
 //
@@ -60,7 +60,7 @@ async function download(piece) {
 export async function openChunkedToFile({ alpha, beta, passkey, file, onProgress = () => {} }) {
   checkPair(alpha, beta);
   const { uploadId, count } = alpha;
-  const key = await pbkdf2Async(sha256, utf8(passkey), fromBase64(alpha.salt), { c: 100000, dkLen: 32 });
+  const key = await pbkdf2Async(sha256, utf8(passkey), fromBase64(alpha.salt), { c: alpha.kdfIter || 100000, dkLen: 32 });
   const meta = JSON.parse(new TextDecoder().decode(decryptPiece(key, fromBase64(alpha.header), uploadId, -1, count)));
   file.create({ overwrite: true });
   const handle = file.open();
