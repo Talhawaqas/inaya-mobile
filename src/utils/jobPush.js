@@ -20,8 +20,8 @@ function ensureHandler() {
 }
 
 /** Registers this phone for job notifications in each of the given companies. Safe to call often. */
-export async function registerJobPush(orgIds = []) {
-  if (!available() || Platform.OS === 'web' || !orgIds.length) return { registered: 0, reason: 'unavailable' };
+export async function registerJobPush(orgIds = [], erxOrgIds = []) {
+  if (!available() || Platform.OS === 'web' || !(orgIds.length + erxOrgIds.length)) return { registered: 0, reason: 'unavailable' };
   try {
     ensureHandler();
     const Notifications = N();
@@ -36,16 +36,23 @@ export async function registerJobPush(orgIds = []) {
       await orgFetch('/api/orgs/ops/push/register', { method: 'POST', body: { orgId, token, platform: Platform.OS } });
       await AsyncStorage.setItem(k, token); n++;
     }
+    // ERX companies: decisions and open shifts. The server sends no names or amounts.
+    for (const orgId of erxOrgIds.filter((o) => !orgIds.includes(o))) {
+      const k = `inaya.jobPush.${orgId}`; if ((await AsyncStorage.getItem(k)) === token) { n++; continue; }
+      await orgFetch('/api/orgs/actions/phone', { method: 'POST', body: { orgId, token, platform: Platform.OS } });
+      await AsyncStorage.setItem(k, token); n++;
+    }
     return { registered: n };
   } catch (e) { return { registered: 0, reason: e?.message || 'failed' }; }
 }
 
-/** Calls onOpen({ orgId, jobId }) when a job notification is tapped (also for the one that launched the app). */
+/** Calls onOpen({ orgId, jobId, actionId }); jobId null = an ERX message (one action, or the list).
+ *  Runs when a job notification is tapped (also for the one that launched the app). */
 export function listenForJobTaps(onOpen) {
   if (!available()) return () => {};
   try {
     const Notifications = N();
-    const handle = (resp) => { const d = resp?.notification?.request?.content?.data || {}; if (d.orgId && d.jobId) onOpen({ orgId: d.orgId, jobId: d.jobId }); };
+    const handle = (resp) => { const d = resp?.notification?.request?.content?.data || {}; if (d.orgId && (d.jobId || d.type === 'erx' || d.type === 'shift_offer')) onOpen({ orgId: d.orgId, jobId: d.jobId || null, actionId: d.actionId || null }); };
     Notifications.getLastNotificationResponseAsync().then((r) => { if (r) handle(r); }).catch(() => {});
     const sub = Notifications.addNotificationResponseReceivedListener(handle);
     return () => sub.remove();

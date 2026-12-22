@@ -29,7 +29,7 @@ const SUGGESTIONS = [
   'Show me our recently approved documents.',
 ];
 
-export default function BusinessAIScreen({ route }) {
+export default function BusinessAIScreen({ route, navigation }) {
   const { orgId } = route.params;
   const insets = useSafeAreaInsets();
 
@@ -49,8 +49,8 @@ export default function BusinessAIScreen({ route }) {
     setSending(true);
     setError('');
     try {
-      const data = await orgFetch('/api/ai/business-chat', { method: 'POST', body: { orgId, messages: nextMessages } });
-      setMessages((prev) => [...prev, { role: 'assistant', content: data.reply }]);
+      const data = await orgFetch('/api/ai/business-chat', { method: 'POST', body: { orgId, messages: nextMessages.map(({ role, content }) => ({ role, content })) } });
+      setMessages((prev) => [...prev, { role: 'assistant', content: data.reply, cards: data.cards || [] }]);
     } catch (err) {
       setError(err.message || 'Something went wrong.');
     } finally {
@@ -65,6 +65,11 @@ export default function BusinessAIScreen({ route }) {
           <View key={i} style={[styles.bubbleRow, m.role === 'user' ? styles.bubbleRowUser : styles.bubbleRowAssistant]}>
             <View style={[styles.bubble, m.role === 'user' ? styles.bubbleUser : styles.bubbleAssistant]}>
               <Text style={[styles.bubbleText, m.role === 'user' && styles.bubbleTextUser]}>{m.content}</Text>
+              {(m.cards || []).map((c) => (
+                <TouchableOpacity key={c.id} onPress={() => navigation.navigate('Actions', { orgId, actionId: c.id })} accessibilityRole="button" style={{ marginTop: 8, minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={[styles.bubbleText, { color: colors.cyan }]}>Look at it and approve: {c.title}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
           </View>
         ))}

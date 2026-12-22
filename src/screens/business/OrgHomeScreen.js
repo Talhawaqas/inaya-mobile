@@ -66,9 +66,10 @@ export default function OrgHomeScreen({ navigation }) {
   // Manage Orders (GitHub edition only; the Play Store edition stays unchanged): register this phone for job
   // notifications and open the job when one is tapped.
   const opsOrgIds = PLAY_EDITION ? [] : (session?.orgs || []).filter((o) => o.manageOrders).map((o) => o.orgId);
-  const opsKey = opsOrgIds.join(',');
-  useEffect(() => { if (opsOrgIds.length) registerJobPush(opsOrgIds); }, [opsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => (opsOrgIds.length ? listenForJobTaps(({ orgId, jobId }) => navigation.navigate('Job', { orgId, jobId })) : undefined), [opsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const erxOrgIds = PLAY_EDITION ? [] : (session?.orgs || []).filter((o) => o.erx).map((o) => o.orgId);
+  const opsKey = [...opsOrgIds, '|', ...erxOrgIds].join(',');
+  useEffect(() => { if (opsOrgIds.length + erxOrgIds.length) registerJobPush(opsOrgIds, erxOrgIds); }, [opsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (opsOrgIds.length + erxOrgIds.length ? listenForJobTaps(({ orgId, jobId, actionId }) => (jobId ? navigation.navigate('Job', { orgId, jobId }) : navigation.navigate('Actions', { orgId, ...(actionId ? { actionId } : {}) }))) : undefined), [opsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const orgs = session?.orgs || [];
 
   return (
@@ -197,6 +198,13 @@ export default function OrgHomeScreen({ navigation }) {
               <Ionicons name="cash-outline" size={14} color={colors.cyan} />
               <Text style={styles.aiButtonText}>Finance</Text>
             </TouchableOpacity>
+
+            {org.erx && !PLAY_EDITION && (
+              <TouchableOpacity style={styles.aiButton} onPress={() => navigation.navigate('Actions', { orgId: org.orgId })}>
+                <Ionicons name="flash-outline" size={14} color={colors.cyan} />
+                <Text style={styles.aiButtonText}>ERX: decisions waiting</Text>
+              </TouchableOpacity>
+            )}
 
             {org.manageOrders && !PLAY_EDITION && (
               <TouchableOpacity

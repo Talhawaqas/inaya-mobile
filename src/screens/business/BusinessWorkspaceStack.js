@@ -43,6 +43,7 @@ import ProductDetailScreen from './ProductDetailScreen';
 import FinanceScreen from './FinanceScreen';
 import InvoiceDetailScreen from './InvoiceDetailScreen';
 import HRScreen from './HRScreen';
+import ActionsScreen from './ActionsScreen';
 import MyJobsScreen from './MyJobsScreen';
 import JobScreen from './JobScreen';
 import EmployeeDetailScreen from './EmployeeDetailScreen';
@@ -143,6 +144,7 @@ export default function BusinessWorkspaceStack() {
         <Stack.Screen name="Finance" component={FinanceScreen} />
         <Stack.Screen name="InvoiceDetail" component={InvoiceDetailScreen} />
         <Stack.Screen name="HR" component={HRScreen} />
+        <Stack.Screen name="Actions" component={ActionsScreen} options={{ title: 'ERX' }} />
         <Stack.Screen name="MyJobs" component={MyJobsScreen} options={{ title: 'Manage Orders · My jobs' }} />
         <Stack.Screen name="Job" component={JobScreen} options={({ route }) => ({ title: route.params?.title || 'Job' })} />
         <Stack.Screen name="EmployeeDetail" component={EmployeeDetailScreen} />
