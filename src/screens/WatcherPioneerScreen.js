@@ -243,7 +243,7 @@ export default function WatcherPioneerScreen() {
       <Text style={styles.title}>Watcher Pioneer Program</Text>
       <Text style={styles.subtitle}>
         Testnet-only. Upload a file or complete today's social task to start a 24-hour Watcher session — every
-        completed session earns Watcher points.
+        completed session earns points toward real $INAYA.
       </Text>
       {!!error && <Text style={styles.error}>{error}</Text>}
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
