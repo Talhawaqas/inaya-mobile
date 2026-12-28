@@ -66,6 +66,16 @@ function formatCountdown(msRemaining) {
   return [hours, minutes, seconds].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
+// Wallet and network errors arrive as raw technical text (e.g. "RPCErr53 ... Transport request timed out" when MetaMask
+// does not answer in time). Show people what to do instead; keep the server's own plain messages as they are.
+function friendlyError(err, fallback) {
+  const msg = String(err?.message || '');
+  if (/timed out|timeout|RPCErr|Transport request/i.test(msg)) return 'Your wallet did not answer in time. Open MetaMask, approve the request, then come back and try again.';
+  if (/user rejected|user denied|rejected the request|code 4001/i.test(msg)) return 'The request was cancelled in your wallet. Try again and approve it to continue.';
+  if (/network request failed|failed to fetch/i.test(msg)) return 'No connection. Check your internet and try again.';
+  return msg || fallback;
+}
+
 export default function WatcherPioneerScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -101,7 +111,7 @@ export default function WatcherPioneerScreen() {
       setError('');
     } catch (err) {
       if (googleOn && err.status === 401) { setGoogle(null); setStatus(null); }
-      setError(err.message || 'Could not load Watcher Pioneer status.');
+      setError(friendlyError(err, 'Could not load Watcher Pioneer status.'));
     } finally {
       setLoading(false);
     }
@@ -131,7 +141,7 @@ export default function WatcherPioneerScreen() {
       else await enrollPioneer(invokeMethod, address, { followedX, joinedTelegram });
       await refreshStatus();
     } catch (err) {
-      setError(err.message || 'Could not enroll.');
+      setError(friendlyError(err, 'Could not enroll.'));
     } finally {
       setEnrolling(false);
     }
@@ -145,7 +155,7 @@ export default function WatcherPioneerScreen() {
       else await qualifyViaSocial(invokeMethod, address);
       await refreshStatus();
     } catch (err) {
-      setError(err.message || 'Could not start a Watcher session.');
+      setError(friendlyError(err, 'Could not start a Watcher session.'));
     } finally {
       setQualifying(false);
     }
@@ -169,7 +179,7 @@ export default function WatcherPioneerScreen() {
     try {
       await linkWalletToLogin(invokeMethod, address, idToken, subject, 'telegram');
       setNotice('Telegram sign-in added. You can now open this account with Telegram or with your wallet.');
-    } catch (err) { setError(err.message || 'Could not add Telegram sign-in.'); }
+    } catch (err) { setError(friendlyError(err, 'Could not add Telegram sign-in.')); }
   }
 
   // A wallet participant adds Google sign-in to the SAME account (needs a wallet signature as well as the Google token). Stays in wallet view.
@@ -192,7 +202,7 @@ export default function WatcherPioneerScreen() {
       await refreshStatus();
     } catch (err) {
       if (err.status === 401) { setGoogle(null); setStatus(null); }
-      setError(err.message || 'Could not link the wallet.');
+      setError(friendlyError(err, 'Could not link the wallet.'));
     } finally {
       setLinking(false);
     }
@@ -233,7 +243,7 @@ export default function WatcherPioneerScreen() {
       <Text style={styles.title}>Watcher Pioneer Program</Text>
       <Text style={styles.subtitle}>
         Testnet-only. Upload a file or complete today's social task to start a 24-hour Watcher session — every
-        completed session earns points toward real $INAYA.
+        completed session earns Watcher points.
       </Text>
       {!!error && <Text style={styles.error}>{error}</Text>}
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
