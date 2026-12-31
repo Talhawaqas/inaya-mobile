@@ -38,7 +38,7 @@ export default function NodeStatusScreen() {
     <ScrollView style={styles.root} contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight + spacing.xl }]}>
       <Text style={styles.title}>Watcher Node</Text>
       <Text style={styles.subtitle}>
-        Connect and verify your wallet to activate this device as a node on the Inaya Network.
+        Connect and verify your wallet on the Inaya Network. To run a node, use the Inaya Node app on a computer.
       </Text>
 
       <View style={styles.card}>
@@ -49,9 +49,9 @@ export default function NodeStatusScreen() {
         <Text style={[styles.statusValue, { color: statusColor }]}>{statusLabel}</Text>
         <Text style={styles.cardSub}>
           {!isConnected
-            ? 'Connect your wallet to activate this node.'
+            ? 'Connect your wallet to continue.'
             : isSignedUp
-            ? 'Node identity verified for this session.'
+            ? 'Wallet verified for this session.'
             : 'Wallet connected — sign the verification message to complete sign-up.'}
         </Text>
       </View>

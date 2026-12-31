@@ -125,9 +125,9 @@ export default function StorageDashboardScreen({ navigation }) {
           <Text style={styles.nodeSub}>
             {isConnected
               ? isSignedUp
-                ? 'Your watcher node is active and securing the network.'
+                ? 'Your wallet is connected and verified.'
                 : 'Wallet connected — verify from the Watcher Node tile to go fully live.'
-              : 'Connect your wallet to activate this device as a node.'}
+              : 'Connect your wallet to get started.'}
           </Text>
         </GlassCard>
       </ScrollView>
