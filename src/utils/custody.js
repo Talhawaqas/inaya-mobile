@@ -34,6 +34,56 @@ export const proofRegistryInterface = new ethers.Interface([
 export const RPC_URL = 'https://data-seed-prebsc-1-s1.binance.org:8545';
 const CUSTODY_READ_ABI = ['function assets(bytes32) view returns (address owner, string shardACID, string shardBCID, uint256 timestamp)'];
 
+// The storage fee is taken when the upload is registered. Without enough of the fee token the contract refuses it, after
+// the file was already sent. Same rule and the same approved wording as the website (inaya-network-dapp/src/lib/uploadChecklist.js).
+const FEE_TOKENS = [
+  { label: 'Mock USDT', feeFn: 'usdtFeePerGB', address: '0x6f16E2d169B5F2c7141c2b46dD864f8daE01745D' },
+  { label: '$INAYA', feeFn: 'inayaFeePerGB', address: '0x3966a3378c8d9e6bb34dd0b8458eef4b878ce94e' },
+];
+const FEE_READ_ABI = ['function usdtFeePerGB() view returns (uint256)', 'function inayaFeePerGB() view returns (uint256)'];
+const BALANCE_ABI = ['function balanceOf(address) view returns (uint256)'];
+const FEE_RPC_URL = 'https://bsc-testnet-rpc.publicnode.com';
+const FEE_CHECK_TIMEOUT_MS = 8000;
+
+// A token amount (18 decimals, BigInt) as a short plain number. `up` rounds up, so the amount asked for is always enough.
+function plainAmount(wei, up) {
+  let v = BigInt(wei);
+  const digits = v.toString().length;
+  if (digits > 4) {
+    const unit = 10n ** BigInt(Math.min(digits - 4, 14));
+    v = (up && v % unit ? v / unit + 1n : v / unit) * unit;
+  }
+  const whole = v / 10n ** 18n;
+  const part = (v % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
+  return part ? `${whole}.${part}` : String(whole);
+}
+
+/** The line to show when the wallet can't pay for this upload, or '' when it can (or the chain can't be read in time). */
+export async function missingUploadFee(walletAddress, sizeBytes) {
+  const provider = new ethers.JsonRpcProvider(FEE_RPC_URL, 97, { staticNetwork: true });
+  let timer;
+  try {
+    const custody = new ethers.Contract(CUSTODY_ADDRESS, FEE_READ_ABI, provider);
+    const reads = Promise.all(FEE_TOKENS.map(async (t) => {
+      const [perGB, balance] = await Promise.all([
+        custody[t.feeFn](),
+        new ethers.Contract(t.address, BALANCE_ABI, provider).balanceOf(walletAddress),
+      ]);
+      return { label: t.label, needed: (BigInt(sizeBytes) * perGB) / 1073741824n, balance };
+    }));
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), FEE_CHECK_TIMEOUT_MS); });
+    const short = (await Promise.race([reads, timeout])).find((t) => t.needed > 0n && t.balance < t.needed);
+    if (!short) return '';
+    return `You need ${plainAmount(short.needed, true)} ${short.label} for this upload, but your wallet has ${plainAmount(short.balance, false)}. Get free test tokens from the Faucet, then try again.`;
+  } catch (err) {
+    console.warn('Fee balance check skipped:', err?.message);
+    return '';
+  } finally {
+    clearTimeout(timer);
+    provider.destroy();
+  }
+}
+
 export function getReadOnlyCustody() {
   const provider = new ethers.JsonRpcProvider(RPC_URL);
   return new ethers.Contract(CUSTODY_ADDRESS, CUSTODY_READ_ABI, provider);

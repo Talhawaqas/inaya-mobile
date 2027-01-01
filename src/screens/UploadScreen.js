@@ -16,7 +16,7 @@ import { useUploadsHistory } from '../hooks/useUploadsHistory';
 import { colors, spacing, radius, fonts } from '../theme';
 import GradientButton from '../components/GradientButton';
 import BackgroundGlow from '../components/BackgroundGlow';
-import { CUSTODY_ADDRESS, custodyInterface, PROOF_REGISTRY_ADDRESS, proofRegistryInterface, pinShardToIPFS } from '../utils/custody';
+import { CUSTODY_ADDRESS, custodyInterface, PROOF_REGISTRY_ADDRESS, proofRegistryInterface, pinShardToIPFS, missingUploadFee } from '../utils/custody';
 import { buildProofOfStoragePayload } from '../utils/merkle';
 import { waitForReceipt } from '../utils/waitForReceipt';
 import { qualifyViaUpload } from '../utils/watcherApi';
@@ -51,6 +51,10 @@ export default function UploadScreen() {
       }
       if (result.canceled || !result.assets?.[0]) { setStatus(''); setIsUploading(false); return; }
       const picked = result.assets[0];
+
+      // Before anything is encrypted or sent: can this wallet pay the storage fee?
+      const feeLine = await missingUploadFee(address, picked.size ?? 0);
+      if (feeLine) { setStatus(feeLine); return; }
 
       setStatus('Encrypting...');
       // React Native's Blob (from fetch().blob()) has no arrayBuffer(), which the SDK's encryption reads
